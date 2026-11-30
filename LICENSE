@@ -1,0 +1,4 @@
+This project is dual-licensed:
+
+- Hardware (cad/, exports/, docs/): CERN-OHL-S-2.0, see LICENSE-HARDWARE.txt
+- Code and firmware (calc/, firmware/, tools/, build.py): MIT, see LICENSE-SOFTWARE.txt
