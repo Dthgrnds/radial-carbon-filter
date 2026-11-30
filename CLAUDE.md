@@ -69,3 +69,12 @@ English for all code, comments and docs.
 ## Licenses
 - Hardware (CAD, exports, docs): CERN-OHL-S-2.0
 - Code and firmware: MIT
+
+## Work in progress
+Unfinished work and open decisions are recorded in `in-progress/HANDOFF.md`.
+Read it at the start of a session and update it before ending one.
+
+## Working style
+- Try new geometry at small scale first (a few bands/features), with a time
+  limit, before building a full part.
+- Run long builds with a time limit so a slow build is stopped, not waited on.
