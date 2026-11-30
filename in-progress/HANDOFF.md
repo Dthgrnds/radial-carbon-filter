@@ -5,8 +5,13 @@ Read this together with CLAUDE.md before continuing.
 ## Committed (origin/main)
 - c6644a5 Initial project setup
 - f58ceff Airflow calculation (calc/airflow.py, UNPERFORATED_TOP = 25 mm)
+- bfb479b Build pipeline, slotted inner tube, wave-lattice inner tube (WIP)
 
-## Not committed yet
+Left out of git on purpose (storage decision pending, item 2 below):
+exports/step/inner_tube.step (16 MB), in-progress/inner_tube_wave.stl (35 MB).
+Regenerate them with build.py / `inner_tube_wave.build_mesh()`.
+
+## Contents of that commit
 - `build.py`, `tools/validate.py`, `tools/render.py` — build/export/check
   pipeline. validate.py now has a bridge-aware overhang check
   (`bridge_allowance` per part) and a vectorised island check.
@@ -45,9 +50,10 @@ Read this together with CLAUDE.md before continuing.
    4 bands, cause not yet investigated). Options: STEP only at releases,
    Git LFS, or reference-only STEP (one unit + ends) for the wave tube.
 3. Slotted vs wave inner tube.
-4. Whether to adopt text-to-cad (github.com/earthtojake/text-to-cad):
-   uv not installed yet; install by hand, telemetry off; keep our
-   build.py/validate.py as the rule check.
+4. How to use text-to-cad (github.com/earthtojake/text-to-cad): installed
+   (cad 0.11.21 + Claude Code plugin text-to-cad@earthtojake, telemetry
+   still on — user's choice). Next: read its CAD skill, decide how it fits
+   with our build.py/validate.py (keep ours as the rule check).
 
 ## Next planned parts
 outer wall (reuse perforation/wave lib), base, lid with fan mount and
