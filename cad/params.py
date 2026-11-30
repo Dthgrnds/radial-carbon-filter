@@ -36,3 +36,8 @@ FIT_CLEARANCE = 0.25      # per side, sliding fits (allowed range 0.2–0.3)
 SLOT_WIDTH = 2.0
 assert SLOT_WIDTH < GRANULE_MIN, "retention slots must be smaller than granules"
 assert 0.2 <= FIT_CLEARANCE <= 0.3, "sliding-fit clearance out of range"
+
+# --- Bypass protection (from calc/airflow.py, settling_band) -----------------
+# Carbon settles ~5 % and leaves a gap under the lid. Slots must stop this far
+# below the top of both walls so air cannot short-circuit through that gap.
+UNPERFORATED_TOP = 25.0
