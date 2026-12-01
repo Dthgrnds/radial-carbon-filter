@@ -4,3 +4,8 @@ __pycache__/
 .DS_Store
 firmware/secrets.yaml
 firmware/.esphome/
+
+# Large regenerable files: STEP goes to GitHub Releases; full wave tube STL
+exports/step/*.step
+in-progress/inner_tube_wave.stl
+in-progress/compare_full/

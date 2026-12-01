@@ -35,6 +35,9 @@ BED_TOL = 0.01         # mm: faces this close to the lowest z are on the bed
 WALL_TOL = 0.05        # mm of slack on the minimum wall
 WALL_SAMPLES = 40000
 OPPOSITE_DOT = 0.5     # exit normal · ray direction must exceed this
+SUBLAYER = 0.05        # mm: lattice overhang regions shorter than this are
+                       # mesh-joint slivers no slicer can see (layers ≥ 0.1)
+LAYER_STEP = 0.1       # mm between sections in the per-layer wall check
 
 
 @dataclass
@@ -78,7 +81,8 @@ def check_build_volume(rep: Report, mesh: trimesh.Trimesh) -> None:
             f"(max {P.PRINTER_X:.0f} × {P.PRINTER_Y:.0f} × {P.PRINTER_Z:.0f})")
 
 
-def check_overhang(rep: Report, mesh: trimesh.Trimesh, bridge_allowance: float = 0.0) -> None:
+def check_overhang(rep: Report, mesh: trimesh.Trimesh, bridge_allowance: float = 0.0,
+                   lattice: bool = False) -> None:
     """Overhangs over MAX_OVERHANG fail, except horizontal bridges.
 
     Horizontal downward faces (normal within 0.5° of straight down) above the
@@ -95,8 +99,20 @@ def check_overhang(rep: Report, mesh: trimesh.Trimesh, bridge_allowance: float =
     steep = (n[:, 2] < -limit) & ~on_bed & ~horizontal
     bridge = horizontal & ~on_bed
 
+    ignored = 0
+    if lattice and steep.any():
+        # drop sub-layer slivers left where band outlines cross at shallow angles
+        idx = np.where(steep)[0]
+        adj = mesh.face_adjacency
+        keep = np.isin(adj, idx).all(axis=1)
+        for g in trimesh.graph.connected_components(adj[keep], nodes=idx, min_len=1):
+            if np.ptp(mesh.triangles[g][:, :, 2]) < SUBLAYER:
+                steep[g] = False
+                ignored += 1
     area = mesh.area_faces[steep].sum()
     detail = f"sloped faces over {P.MAX_OVERHANG:.0f}°: {area:.2f} mm²"
+    if ignored:
+        detail += f"; {ignored} sub-layer slivers (< {SUBLAYER} mm tall) ignored"
     if steep.any():
         z = centroid_z[steep]
         detail += f" (z {z.min():.1f}–{z.max():.1f})"
@@ -158,15 +174,61 @@ def check_min_wall(rep: Report, mesh: trimesh.Trimesh) -> None:
     rep.add("min wall ≥1.2 mm", not thin.any(), detail)
 
 
-def validate(name: str, part, stl_path: Path, bridge_allowance: float = 0.0) -> Report:
-    """`part` is the exact B-rep, or None for parts built as meshes."""
+def check_min_wall_layers(rep: Report, mesh: trimesh.Trimesh) -> None:
+    """Line width per print layer, for lattices.
+
+    Ray casting reports chords through the corners where lattice bands cross;
+    those are not walls. What the slicer prints is each layer's section, so
+    cut a section every LAYER_STEP and measure the width there: for every
+    boundary vertex, the distance to the nearest other boundary ring of the
+    same region (a strip's width). Regions without holes (cut end rings) are
+    checked by shrinking them by half the minimum.
+    """
+    import shapely
+
+    limit = P.MIN_WALL - WALL_TOL
+    zmin, zmax = mesh.bounds[0][2], mesh.bounds[1][2]
+    worst, worst_z, bad_layers, n = math.inf, None, 0, 0
+    for z in np.arange(zmin + LAYER_STEP / 2, zmax, LAYER_STEP):
+        sec = mesh.section(plane_origin=[0, 0, z], plane_normal=[0, 0, 1])
+        if sec is None:
+            continue
+        planar, to3d = sec.to_2D()
+        layer_min = math.inf
+        for poly in planar.polygons_full:
+            rings = [poly.exterior, *poly.interiors]
+            if len(rings) == 1:
+                if poly.buffer(-limit / 2).is_empty:
+                    layer_min = min(layer_min, 0.0)
+                continue
+            for i, ring in enumerate(rings):
+                pts = shapely.points(np.asarray(ring.coords))
+                others = shapely.MultiLineString([r for j, r in enumerate(rings) if j != i])
+                layer_min = min(layer_min, shapely.distance(pts, others).min())
+        n += 1
+        if layer_min < limit:
+            bad_layers += 1
+        if layer_min < worst:
+            worst, worst_z = layer_min, z
+    rep.add("min wall ≥1.2 mm", bad_layers == 0,
+            f"per layer ({n} sections every {LAYER_STEP} mm): narrowest line {worst:.2f} mm "
+            f"at z {worst_z:.2f}; layers below {limit:.2f} mm: {bad_layers}")
+
+
+def validate(name: str, part, stl_path: Path, bridge_allowance: float = 0.0,
+             lattice: bool = False) -> Report:
+    """`part` is the exact B-rep, or None for parts built as meshes.
+
+    `lattice`: wave-lattice wall — walls are checked per print layer and
+    sub-layer overhang slivers are ignored (both reported).
+    """
     rep = Report(name)
     if part is not None:
         check_solid(rep, part)
     mesh = trimesh.load(stl_path, force="mesh")
     check_watertight(rep, mesh)
     check_build_volume(rep, mesh)
-    check_overhang(rep, mesh, bridge_allowance)
+    check_overhang(rep, mesh, bridge_allowance, lattice)
     check_islands(rep, mesh)
-    check_min_wall(rep, mesh)
+    (check_min_wall_layers if lattice else check_min_wall)(rep, mesh)
     return rep

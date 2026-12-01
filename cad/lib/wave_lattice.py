@@ -51,6 +51,11 @@ class WaveSpec:
     def wavelength(self) -> float:
         return 2 * math.pi * self.r_c / self.waves
 
+    @property
+    def waves_per_cm(self) -> float:
+        """Wave density along the centreline (independent of wall diameter)."""
+        return 10.0 / self.wavelength
+
 
 def _centreline(spec: WaveSpec, phase: float, n: int | None = None):
     n = n or spec.waves * PTS_PER_WAVE
@@ -84,6 +89,16 @@ def min_edge_radius(spec: WaveSpec) -> float:
         k = np.abs(d1[:, 0] * d2[:, 1] - d1[:, 1] * d2[:, 0]) / np.hypot(*d1.T) ** 3
         best = min(best, 1 / k.max())
     return best
+
+
+def waves_for_density(r_outer: float, amplitude: float, line: float, per_cm: float) -> int:
+    """Whole number of waves per turn closest to `per_cm` waves per cm of centreline.
+
+    The count must be whole so the loop closes; the actual density is
+    `WaveSpec.waves_per_cm`.
+    """
+    r_c = WaveSpec(r_outer, amplitude, line, 1).r_c
+    return max(3, round(per_cm * 2 * math.pi * r_c / 10.0))
 
 
 def choose_waves(r_outer: float, amplitude: float, line: float, crest_radius: float) -> int:

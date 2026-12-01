@@ -20,7 +20,7 @@ from cad.lib.perforation import slot_field
 NAME = "inner_tube"
 
 # --- Part parameters (mm) ---------------------------------------------------
-WALL = 2.4            # tube wall; 6 lines with a 0.4 mm nozzle
+WALL = 2.4            # tube wall; 4 lines with 0.6 mm, 6 with 0.4 mm
 FLOOR = 2.0           # closed bottom, so the base joint is not in the air path
 SOCKET_DEPTH = 5.0    # how deep the tube stands in the base pocket
 BOTTOM_BAND = 3.0     # solid wall above the base before the first slot row

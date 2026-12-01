@@ -19,8 +19,9 @@ carbon is spent.
   `secrets.example.yaml`.
 - `tools/` — validation and rendering scripts.
 - `docs/` — BOM, printing, assembly and design notes.
-- `exports/` — STEP, STL and PNG previews. These ARE committed so builders can
-  print without running Python.
+- `exports/` — STL and PNG previews are committed so builders can print
+  without running Python. STEP files are NOT committed (too large for git
+  history); they are attached to GitHub Releases instead.
 
 ## Environment
 - Python 3.12 venv in `.venv/` (`.venv/bin/python`). Dependencies are pinned
@@ -40,9 +41,18 @@ carbon is spent.
   - carbon granules 3–4 mm (retention openings must be smaller than 3 mm)
 
 ## Printability (assumed printer)
-- Build volume 220 × 220 × 250 mm, 0.4 mm nozzle, PETG.
+- Build volume 220 × 220 × 250 mm, PETG.
+- Nozzle: 0.6 mm is the reference for now (the only one available for test
+  prints). The release target is 0.4 mm, the common default on new
+  printers. Make thin walls and lattice lines multiples of 1.2 mm (2 × 0.6
+  and 3 × 0.4) so both print as whole lines, and re-test with 0.4 mm
+  before a release.
 - No supports. Overhangs at most 45° from vertical; otherwise chamfer
   (holes in vertical walls get pointed/teardrop tops).
+- Exception: closed-loop perforated lattices (wave lattice) may have flat
+  bridges up to 10 mm span at band interfaces, because such a wall cannot
+  have openings without them. Checked by `validate.py` (`bridge_allowance`).
+  Confirm with a test print before relying on a new lattice.
 - Minimum wall 1.2 mm.
 - Sliding fits: 0.2–0.3 mm clearance per side.
 - Joints: coarse threads with 45° flanks, or bayonets.
