@@ -172,3 +172,21 @@ Not yet checked in a real browser by me (only a browser-like Node sandbox).
 - Decide whether to add `cad stl dfm` to build.py as an extra report line.
 - Next parts: outer wall (reuse perforation/wave lib), base, lid with fan
   mount and gasket, duct collar, gaskets, then firmware and docs.
+
+## Fix: stretched band heights split the lattice into shells (2026-12-05)
+Found while building the Carbon Filter Designer
+(github.com/Dthgrnds/DIY-activated-charcoal-tool, which reuses wavetube.js).
+When the zone height is not a whole number of bands, the stretched band
+height (e.g. 1.9907) left band k's top and band k+1's bottom ~1e-15 mm
+apart: manifold did not merge them. JS: 18 touching shells in a Ø159 × 249
+tube. Python `lattice_mesh`: 1311 shells, not watertight. The real inner
+tube was not affected (172 mm zone = 86 × 2.0 mm exactly).
+- `wavetube.js`: band height and z positions snapped to 1/1024 mm (exact
+  in floats and float32 STL); top ring starts at the snapped zone end.
+- `cad/lib/wave_mesh.py`: `band_layout` snaps the height; the last band
+  takes up the remainder so the lattice still ends exactly at z1; z0/z1
+  must be multiples of 1/1024 mm (asserted).
+Checked: stretched 1.95 mm → 1 shell, watertight; exact 2.0 mm unchanged;
+build.py PASS. Wave Tube Generator rebuilt and pushed to wave-wall-tool.
+The SolidCraft plugin builds a B-rep (kernel tolerance) and is not
+affected. Branch shapes-wip still has the old code.

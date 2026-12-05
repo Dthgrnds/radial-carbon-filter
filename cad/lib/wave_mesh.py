@@ -41,10 +41,20 @@ def to_manifold(part: Part, tolerance: float = TOLERANCE, angular: float = ANGUL
     return man
 
 
+SNAP = 1024  # band heights and positions on a 1/1024 mm grid (exact in binary floats)
+
+
 def band_layout(z0: float, z1: float, band_height: float) -> tuple[int, float]:
-    """Number of bands filling z0..z1 and their stretched height."""
+    """Number of bands filling z0..z1 and their stretched height.
+
+    The height is snapped to 1/1024 mm. With an arbitrary stretched height
+    (e.g. 1.9907) band k's top and band k+1's bottom differ by ~1e-15 mm, so
+    manifold does not merge them and the lattice falls apart into shells.
+    The last band takes up the remainder (< 0.001 mm per band) so the
+    lattice still ends exactly at z1.
+    """
     count = max(2, round((z1 - z0) / band_height))
-    return count, (z1 - z0) / count
+    return count, round((z1 - z0) / count * SNAP) / SNAP
 
 
 def lattice_mesh(spec: W.WaveSpec, z0: float, z1: float, band_height: float,
@@ -58,13 +68,17 @@ def lattice_mesh(spec: W.WaveSpec, z0: float, z1: float, band_height: float,
     import trimesh
     from manifold3d import Manifold, OpType
 
+    for name, z in (("z0", z0), ("z1", z1)):
+        assert z * SNAP == round(z * SNAP), f"{name}={z} must be a multiple of 1/{SNAP} mm"
     count, h = band_layout(z0, z1, band_height)
+    z_last = z0 + (count - 1) * h        # exact: every value is on the 1/1024 grid
 
     def prism(phase: float, height: float):
         return to_manifold(extrude(W.band_face(spec, phase), amount=height).solid(),
                            tolerance, angular)
 
     band = [prism(0.0, h), prism(pi, h)]
+    last = prism(pi * ((count - 1) % 2), z1 - z_last)
     pieces = [to_manifold(bottom, tolerance, angular), to_manifold(top, tolerance, angular)]
     for i in range(count):
         z = z0 + i * h
@@ -76,6 +90,8 @@ def lattice_mesh(spec: W.WaveSpec, z0: float, z1: float, band_height: float,
             # one 2h extrusion tessellates up to 0.13 mm too narrow at the
             # spline seam.
             pieces += [band[i % 2].translate((0, 0, z)), band[i % 2].translate((0, 0, z + h))]
+        elif i == count - 1:
+            pieces.append(last.translate((0, 0, z_last)))
         else:
             pieces.append(band[i % 2].translate((0, 0, z)))
     out = Manifold.batch_boolean(pieces, OpType.Add).to_mesh()
